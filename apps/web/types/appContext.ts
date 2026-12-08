@@ -1,4 +1,4 @@
 export type AppContext = {
-  socket: WebSocket;
-  roomId: number;
+  socket: WebSocket | null;
+  roomId: number | null;
 };

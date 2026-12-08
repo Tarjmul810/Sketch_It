@@ -1,0 +1,53 @@
+name: Test Suite
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - scripts/**
+      - packages/common/**
+      - apps/ws-backend/src/index.ts
+      - apps/web/components/CanvasApp.tsx
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: practice
+          POSTGRES_USER: sketch_user
+          POSTGRES_PASSWORD: sketch_password
+        ports: [5432:5432]
+        options: --health-cmd="pg_isready" --health-interval=10s --health-timeout=5s --health-retries=5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Run all tests
+        env:
+          DATABASE_URL: postgresql://sketch_user:sketch_password@localhost:5432/practice
+          SECRET: test-secret
+          WS_PORT: 8080
+          METRICS_PORT: 8081
+        run: pnpm test

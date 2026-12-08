@@ -31,6 +31,7 @@ model Chat {
   adminId Int
   message String
   shapeId String @unique
+  version Int    @default(1)
   admin   User   @relation(fields: [adminId], references: [id])
   room    Room   @relation(fields: [roomId], references: [id])
 }

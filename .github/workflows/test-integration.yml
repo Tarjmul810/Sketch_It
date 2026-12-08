@@ -1,0 +1,48 @@
+name: Integration Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - scripts/**
+      - packages/common/**
+      - apps/ws-backend/src/index.ts
+      - apps/web/components/CanvasApp.tsx
+
+name: Test Integration
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: cd ${{ github.workspace }} && pnpm install
+
+      - name: Start WS server (background)
+        run: |
+          cd ${{ github.workspace }}/apps/ws-backend
+          npx tsx src/index.ts &
+          echo "WS_SERVER_PID=$!" >> temp_test_output.txt
+          sleep 5
+
+      - name: Run integration test
+        run: node ${{ github.workspace }}/scripts/test-integration.mjs
+
+      - name: Upload test artifacts
+        if: failure()
+        run: echo "Test failed, see logs above" > failure-report.txt
+        timeout-minutes: 60
+
+name: Run Integration Test

@@ -7,8 +7,8 @@ import { AppState } from "../types/appSatate";
 import { AppContext } from "../types/appContext";
 import { Shapes } from "../types/shapes";
 import { deleteSelection } from "../Tools/select";
+import { drainOutbox } from "../utils/sendShape";
 import Link from "next/link";
-import { apiFetch } from "../lib/api";
 
 /* ─────────────────────────────────────────────────────────────
    Types
@@ -72,8 +72,6 @@ function renderPreview(
   ctx: CanvasRenderingContext2D,
   preview: { tool: "rect" | "circle" | "line"; start: { x: number; y: number }; end: { x: number; y: number } } | null,
   camera: { x: number; y: number; scale: number },
-  offsetX: number,
-  offsetY: number,
 ) {
   if (!preview) return;
   ctx.save();
@@ -81,10 +79,12 @@ function renderPreview(
   ctx.strokeStyle = "oklch(0.58 0.20 28)";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  // Convert viewport-relative preview coords to canvas-local coords
-  const start = { x: preview.start.x - offsetX, y: preview.start.y - offsetY };
-  const end = { x: preview.end.x - offsetX, y: preview.end.y - offsetY };
-  // Preview coords are in canvas-local screen space (aligned with canvas origin)
+  const toScreen = (wx: number, wy: number) => ({
+    x: (wx - camera.x) * camera.scale,
+    y: (wy - camera.y) * camera.scale,
+  });
+  const start = toScreen(preview.start.x, preview.start.y);
+  const end = toScreen(preview.end.x, preview.end.y);
   const { tool } = preview;
   if (tool === "rect") {
     const x = Math.min(start.x, end.x);
@@ -204,17 +204,16 @@ function Toolbar({
 }) {
   return (
     <div className="fixed top-4 left-1/2 -translate-x-1/2 z-30">
-      <div className="flex items-center gap-0.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] px-1.5 py-1.5 shadow-xl backdrop-blur-sm">
+      <div className="flex items-center gap-0.5 rounded-xl border border-(--color-border) bg-(--color-card) px-1.5 py-1.5 shadow-xl backdrop-blur-sm">
         {TOOLS.map((tool) => (
           <button
             key={tool.id}
             onClick={() => onTool(tool.id)}
             title={tool.label}
-            className={`relative flex h-8 w-8 items-center justify-center rounded-lg transition-all duration-150 ${
-              activeTool === tool.id
-                ? "bg-[oklch(0.58_0.20_28)] text-white shadow-sm"
-                : "text-[var(--color-muted-foreground)] hover:bg-[var(--color-secondary)] hover:text-[var(--color-foreground)]"
-            }`}
+            className={`relative flex h-8 w-8 items-center justify-center rounded-lg transition-all duration-150 ${activeTool === tool.id
+              ? "bg-[oklch(0.58_0.20_28)] text-white shadow-sm"
+              : "text-(--color-muted-foreground) hover:bg-(--color-secondary) hover:text-(--color-foreground)"
+              }`}
           >
             {tool.icon}
             {activeTool === tool.id && (
@@ -224,30 +223,29 @@ function Toolbar({
         ))}
 
         {/* Divider */}
-        <div className="mx-1.5 h-5 w-px bg-[var(--color-border)]" />
+        <div className="mx-1.5 h-5 w-px bg-(--color-border)" />
 
         {/* Delete */}
         <button
           onClick={onDelete}
           title="Delete selected  (Del)"
           disabled={!hasSelection}
-          className={`flex h-8 w-8 items-center justify-center rounded-lg transition-all duration-150 ${
-            hasSelection
-              ? "text-[var(--color-muted-foreground)] hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950"
-              : "cursor-not-allowed opacity-30"
-          }`}
+          className={`flex h-8 w-8 items-center justify-center rounded-lg transition-all duration-150 ${hasSelection
+            ? "text-(--color-muted-foreground) hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950"
+            : "cursor-not-allowed opacity-30"
+            }`}
         >
           <IconTrash />
         </button>
 
         {/* Divider */}
-        <div className="mx-1.5 h-5 w-px bg-[var(--color-border)]" />
+        <div className="mx-1.5 h-5 w-px bg-(--color-border)" />
 
         {/* Zoom controls */}
         <button
           onClick={onZoomOut}
           title="Zoom out"
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--color-secondary)] hover:text-[var(--color-foreground)]"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-(--color-muted-foreground) transition-colors hover:bg-(--color-secondary) hover:text-(--color-foreground)"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
             <line x1="5" y1="12" x2="19" y2="12" />
@@ -256,14 +254,14 @@ function Toolbar({
         <button
           onClick={onZoomReset}
           title="Reset zoom"
-          className="flex h-8 min-w-[44px] items-center justify-center rounded-lg px-1 text-[11px] font-mono font-medium text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--color-secondary)] hover:text-[var(--color-foreground)]"
+          className="flex h-8 min-w-11 items-center justify-center rounded-lg px-1 text-[11px] font-mono font-medium text-(--color-muted-foreground) transition-colors hover:bg-(--color-secondary) hover:text-(--color-foreground)"
         >
           {Math.round(scale * 100)}%
         </button>
         <button
           onClick={onZoomIn}
           title="Zoom in"
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--color-secondary)] hover:text-[var(--color-foreground)]"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-(--color-muted-foreground) transition-colors hover:bg-(--color-secondary) hover:text-(--color-foreground)"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
             <line x1="12" y1="5" x2="12" y2="19" />
@@ -281,22 +279,22 @@ function Toolbar({
 function RoomHeader({ slug, connected }: { slug: string; connected: boolean }) {
   return (
     <div className="fixed top-4 left-4 z-30">
-      <div className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] px-3.5 py-2 shadow-xl backdrop-blur-sm">
+      <div className="flex items-center gap-3 rounded-xl border border-(--color-border) bg-(--color-card) px-3.5 py-2 shadow-xl backdrop-blur-sm">
         <Link
           href="/dashboard"
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--color-secondary)] hover:text-[var(--color-foreground)]"
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-(--color-muted-foreground) transition-colors hover:bg-(--color-secondary) hover:text-(--color-foreground)"
           title="Back to dashboard"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="M19 12H5M12 19l-7-7 7-7" />
           </svg>
         </Link>
-        <div className="h-4 w-px bg-[var(--color-border)]" />
+        <div className="h-4 w-px bg-(--color-border)" />
         <div>
-          <p className="font-mono-label text-[9px] uppercase tracking-widest text-[var(--color-muted-foreground)]">Room</p>
-          <p className="text-[13px] font-semibold text-[var(--color-foreground)]">/{slug}</p>
+          <p className="font-mono-label text-[9px] uppercase tracking-widest text-(--color-muted-foreground)">Room</p>
+          <p className="text-[13px] font-semibold text-(--color-foreground)">/{slug}</p>
         </div>
-        <div className="h-4 w-px bg-[var(--color-border)]" />
+        <div className="h-4 w-px bg-(--color-border)" />
         <div className="flex items-center gap-1.5">
           <span
             className={`relative flex h-2 w-2 ${connected ? "" : "opacity-40"}`}
@@ -310,7 +308,7 @@ function RoomHeader({ slug, connected }: { slug: string; connected: boolean }) {
               style={{ backgroundColor: connected ? "#22c55e" : "#94a3b8" }}
             />
           </span>
-          <span className="font-mono-label text-[9px] text-[var(--color-muted-foreground)]">
+          <span className="font-mono-label text-[9px] text-(--color-muted-foreground)">
             {connected ? "live" : "offline"}
           </span>
         </div>
@@ -325,8 +323,7 @@ function RoomHeader({ slug, connected }: { slug: string; connected: boolean }) {
 export function CanvasApp({ slug }: { slug: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const { socket, loading } = useSocket();
-  const [connected, setConnected] = useState(false);
+  const { socket, loading, connected } = useSocket();
   const [tool, setTool] = useState<ToolName>("select");
   const [roomId, setRoomId] = useState<number | null>(null);
   const [hasSelection, setHasSelection] = useState(false);
@@ -356,13 +353,13 @@ export function CanvasApp({ slug }: { slug: string }) {
   });
 
   // Render the canvas (stable — reads from stateRef, NEVER triggers React re-render)
-  const renderRef = useRef<() => void>(() => {});
+  const renderRef = useRef<() => void>(() => { });
   renderRef.current = () => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!ctx || !canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const { shapes, camera, interaction, selectedIds } = stateRef.current;
+    const { shapes, interaction, selectedIds } = stateRef.current;
+    const camera = stateRef.current.camera;
     // Blank white sheet — no grid.
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -372,13 +369,15 @@ export function CanvasApp({ slug }: { slug: string }) {
       renderShape(ctx, shape, camera, selectedIds);
     }
     renderSelectionBox(ctx, interaction.selection, camera);
-    renderPreview(ctx, interaction.preview, camera, rect.left, rect.top);
+    renderPreview(ctx, interaction.preview, camera);
   };
   const render = useCallback(() => renderRef.current(), []);
 
   // Sync tool changes into refs so mouse handlers always read the latest without needing to be re-bound
   const toolRef = useRef<ToolName>(tool);
   const socketRef = useRef<WebSocket | null>(null);
+  // Last seq seen for the joined room (drives incremental replay on reconnect)
+  const seqRef = useRef(0);
   useEffect(() => { toolRef.current = tool; }, [tool]);
   useEffect(() => { socketRef.current = socket; }, [socket]);
   // Update canvas cursor when tool changes (for keyboard shortcuts)
@@ -393,7 +392,6 @@ export function CanvasApp({ slug }: { slug: string }) {
   useEffect(() => {
     if (!socket) return;
 
-    let cancelled = false;
     let joined = false;
 
     const sendIfOpen = (payload: object) => {
@@ -408,35 +406,17 @@ export function CanvasApp({ slug }: { slug: string }) {
       if (joined) return;
       joined = true;
       setRoomId(id);
-      sendIfOpen({ type: "join-room", roomId: id });
-    };
-
-    const loadShapes = async (id: number) => {
-      try {
-        const res = await apiFetch<{ messages: { message: string }[] }>(`/chats/${id}`);
-        if (cancelled) return;
-        const shapes = res.messages.map((m) => JSON.parse(m.message) as Shapes);
-        stateRef.current.shapes = shapes;
-        render();
-      } catch (err) {
-        if (cancelled) return;
-        console.error("Failed to load shapes", err);
-        stateRef.current.shapes = [];
-        render();
-      }
+      sendIfOpen({ type: "join-room", roomId: id, since: seqRef.current });
     };
 
     const requestRoomId = () => {
       sendIfOpen({ type: "get-room-id", slug });
     };
 
-    socket.onopen = () => {
-      setConnected(true);
+    // If socket is already open when effect runs, request room id immediately
+    if (socket.readyState === WebSocket.OPEN) {
       requestRoomId();
-    };
-
-    socket.onclose = () => setConnected(false);
-    socket.onerror = () => setConnected(false);
+    }
 
     socket.onmessage = (event) => {
       let data: any;
@@ -444,6 +424,13 @@ export function CanvasApp({ slug }: { slug: string }) {
         data = JSON.parse(event.data);
       } catch {
         return;
+      }
+
+      // Every broadcast carries a per-room seq; remember the latest.
+      // seq 0 = snapshot (not a delta); replay/sync-done carry real seqs.
+      if (typeof data.seq === "number" && data.seq > 0) {
+        if (data.seq <= seqRef.current) return; // stale/duplicate replay — skip
+        seqRef.current = data.seq;
       }
 
       if (data.type === "room-not-found") {
@@ -455,16 +442,23 @@ export function CanvasApp({ slug }: { slug: string }) {
         const id = Number(data.roomId);
         if (Number.isFinite(id)) {
           joinRoom(id);
-          loadShapes(id);
         }
         return;
       }
 
-      if (data.type === "create") {
-        const incoming: { id: string; shape: Shapes }[] = data.message;
-        for (const item of incoming) {
-          if (!stateRef.current.shapes.find((s) => s.id === item.shape.id)) {
-            stateRef.current.shapes.push(item.shape);
+      if (data.type === "snapshot") {
+        stateRef.current.shapes = data.shapes;
+        render();
+        return;
+      }
+
+      if (data.type === "sync-done") {
+        // Caught up: flush edits queued while disconnected.
+        const ws = socketRef.current;
+        const rid = roomIdRef.current;
+        if (ws && rid) {
+          for (const msg of drainOutbox()) {
+            ws.send(JSON.stringify({ ...msg, roomId: rid }));
           }
         }
         render();
@@ -487,23 +481,26 @@ export function CanvasApp({ slug }: { slug: string }) {
         render();
         return;
       }
-    };
 
-    // If the socket is already open by the time this effect runs, request the room id now.
-    if (socket.readyState === WebSocket.OPEN) {
-      setConnected(true);
-      requestRoomId();
+      if (data.type === "create") {
+        for (const item of data.message) {
+          if (!stateRef.current.shapes.find((s) => s.id === item.id)) {
+            stateRef.current.shapes.push(item.shape);
+          }
+        }
+        render();
+        return;
+      }
+
+      return () => {
+        // Do NOT close the socket here — `useSocket` owns its lifecycle.
+        // Just null out the handlers so they don't fire after unmount.
+        socket.onopen = null;
+        socket.onclose = null;
+        socket.onerror = null;
+        socket.onmessage = null;
+      };
     }
-
-    return () => {
-      cancelled = true;
-      // Do NOT close the socket here — `useSocket` owns its lifecycle.
-      // Just null out the handlers so they don't fire after unmount.
-      socket.onopen = null;
-      socket.onclose = null;
-      socket.onerror = null;
-      socket.onmessage = null;
-    };
   }, [socket, slug, render]);
 
   // Canvas resize — re-runs once `loading` flips and the canvas actually mounts
@@ -529,7 +526,6 @@ export function CanvasApp({ slug }: { slug: string }) {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    console.log("Canvas1")
     let clicked = false;
     let rafId: number | null = null;
 
@@ -545,7 +541,6 @@ export function CanvasApp({ slug }: { slug: string }) {
       clicked = true;
       // Right-click (or middle-click) = hand/pan gesture, works regardless of active tool
       if (e.button === 2 || e.button === 1) {
-        console.log("Panning")
         stateRef.current.interaction.isDragging = true;
         stateRef.current.interaction.panStart = { ...stateRef.current.camera };
         canvas.style.cursor = "grabbing";
@@ -561,10 +556,9 @@ export function CanvasApp({ slug }: { slug: string }) {
     const onMove = (e: MouseEvent) => {
       if (!clicked) return;
       // Pan: pan-tool drag OR right/middle-click hand gesture
-      console.log("Panning1")
       if (stateRef.current.interaction.isDragging && stateRef.current.interaction.panStart) {
-        stateRef.current.camera.x += e.movementX / stateRef.current.camera.scale;
-        stateRef.current.camera.y += e.movementY / stateRef.current.camera.scale;
+        stateRef.current.camera.x -= e.movementX / stateRef.current.camera.scale;
+        stateRef.current.camera.y -= e.movementY / stateRef.current.camera.scale;
         canvas.style.cursor = "grabbing";
         scheduleRender();
         return;
@@ -586,21 +580,13 @@ export function CanvasApp({ slug }: { slug: string }) {
         scheduleRender();
         return;
       }
-      // Always run the tool's onMouseUp so it can clean up local state
-      // (isDragging, dragStart, preview) — even before the room is joined
-      // or if the socket is down. Broadcasting is optional.
+      // Always run the tool's onMouseUp so it creates the shape locally.
+      // Pass a ctx with roomId if available; sendShape handles offline queuing.
       const id = roomIdRef.current;
       const ws = socketRef.current;
-      const ctx: AppContext | null = id && ws ? { socket: ws, roomId: id } : null;
+      const ctx: AppContext = { socket: ws, roomId: id };
       const t = ToolRegistry[toolRef.current];
-      if (ctx) {
-        t.onMouseUp?.(stateRef.current, e, ctx);
-      } else {
-        // Reset interaction state when there's no broadcast context.
-        stateRef.current.interaction.isDragging = false;
-        stateRef.current.interaction.dragStart = null;
-        stateRef.current.interaction.preview = null;
-      }
+      t.onMouseUp?.(stateRef.current, e, ctx);
       // Update React state for delete button visibility
       setHasSelection(stateRef.current.selectedIds.size > 0);
       scheduleRender();
@@ -626,7 +612,6 @@ export function CanvasApp({ slug }: { slug: string }) {
     canvas.addEventListener("mousedown", onDown);
     canvas.addEventListener("mousemove", onMove);
     canvas.addEventListener("mouseup", onUp);
-    console.log("Mouseup")
     // If user releases outside the canvas, still end the drag
     window.addEventListener("mouseup", onUp);
     canvas.addEventListener("wheel", onWheel, { passive: false });
@@ -716,8 +701,8 @@ export function CanvasApp({ slug }: { slug: string }) {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--color-background)]">
-        <div className="flex items-center gap-2.5 text-sm text-[var(--color-muted-foreground)]">
+      <div className="flex min-h-screen items-center justify-center bg-(--color-background)">
+        <div className="flex items-center gap-2.5 text-sm text-(--color-muted-foreground)">
           <svg className="animate-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
             <path d="M21 12a9 9 0 11-6.219-8.56" strokeLinecap="round" />
           </svg>
@@ -728,7 +713,7 @@ export function CanvasApp({ slug }: { slug: string }) {
   }
 
   return (
-    <div ref={containerRef} className="relative min-h-screen overflow-hidden bg-[var(--color-background)]">
+    <div ref={containerRef} className="relative min-h-screen overflow-hidden bg-(--color-background)">
       <RoomHeader slug={slug} connected={connected} />
 
       <Toolbar

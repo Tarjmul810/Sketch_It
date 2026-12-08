@@ -11,10 +11,15 @@ export const LineTool: Tools = {
 
   onMouseMove(state, e) {
     if (!state.interaction.isDragging || !state.interaction.dragStart) return;
+    const { camera } = state;
+    const screenToWorld = (sx: number, sy: number) => ({
+      x: sx / camera.scale + camera.x,
+      y: sy / camera.scale + camera.y,
+    });
     state.interaction.preview = {
       tool: "line",
-      start: state.interaction.dragStart,
-      end: { x: e.clientX, y: e.clientY },
+      start: screenToWorld(state.interaction.dragStart.x, state.interaction.dragStart.y),
+      end: screenToWorld(e.clientX, e.clientY),
     };
   },
 

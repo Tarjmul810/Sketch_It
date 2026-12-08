@@ -9,7 +9,15 @@
     "dev:http": "dotenv -- turbo run dev --filter=http-backend",
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
-    "check-types": "turbo run check-types"
+    "check-types": "turbo run check-types",
+    "test": "pnpm test:bench && pnpm test:validate && pnpm test:conflicts && pnpm test:reconnect && pnpm test:persist && pnpm test:auth && pnpm test:integration",
+    "test:bench": "node scripts/ws-bench.mjs",
+    "test:validate": "node scripts/test-validate.mjs",
+    "test:conflicts": "node scripts/test-conflicts.mjs",
+    "test:reconnect": "node scripts/test-reconnect.mjs",
+    "test:persist": "node scripts/test-persistence-fail.mjs",
+    "test:auth": "node scripts/test-ws-auth.mjs",
+    "test:integration": "node scripts/test-integration.mjs"
   },
   "devDependencies": {
     "prettier": "^3.7.4",
